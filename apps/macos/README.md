@@ -20,7 +20,8 @@ Signing: `make app` prefers a **Developer ID Application** identity in your
 keychain (hardened runtime + entitlements), else any identity (`$VV_SIGN_ID`
 overrides), else ad-hoc. Release builds from CI are Developer ID signed and
 notarized (`make notarize` does the same locally via the `vv-notary`
-keychain profile). A stable identity keeps Accessibility/mic/Keychain grants
+keychain profile; both authenticate with an App Store Connect API key —
+see the header of `scripts/notarize.sh`). A stable identity keeps Accessibility/mic/Keychain grants
 alive across rebuilds; ad-hoc builds re-prompt after every rebuild and, on
 macOS 26+, paste via AppleScript instead of direct CGEvent (Apple gates
 synthesized events from ad-hoc binaries).

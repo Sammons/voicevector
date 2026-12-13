@@ -133,15 +133,22 @@ jobs:
           codesign -dv build/VoiceVector.app 2>&1 | grep -E "TeamIdentifier|flags" || true
       - name: Notarize & staple
         env:
-          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
-          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
-          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
-          if [ -z "${NOTARY_PASSWORD:-}" ]; then echo "no notary secret; skipping notarization"; exit 0; fi
+          # App Store Connect API key, not an app-specific password: those expire
+          # (and get revoked when the Apple ID password changes), which fails the
+          # release months later with "HTTP 401 ... not allowed for primary
+          # authentication". The .p8 is held as base64 in NOTARY_KEY_P8.
+          if [ -z "${NOTARY_KEY_P8:-}" ]; then echo "no notary secret; skipping notarization"; exit 0; fi
+          KEY="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; echo "$NOTARY_KEY_P8" | base64 --decode > "$KEY")
           cd apps/macos
           ditto -c -k --keepParent build/VoiceVector.app build/notarize.zip
-          xcrun notarytool submit build/notarize.zip --apple-id "$NOTARY_APPLE_ID" \
-            --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          xcrun notarytool submit build/notarize.zip --key "$KEY" \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
           xcrun stapler staple build/VoiceVector.app
           spctl -a -vv build/VoiceVector.app
       - name: Package
