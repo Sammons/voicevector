@@ -1,4 +1,59 @@
+import AppKit
 import SwiftUI
+
+/// Panes of the settings sheet.
+///
+/// Titles are short on purpose: the strip has to fit `Layout.sheetWidth`
+/// without squeezing, and `SelfTest.testSettingsTabStrip` asserts it does.
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case providers, dictation, folders, general, machines, about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .providers: return "Providers"
+        case .dictation: return "Dictation"
+        case .folders: return "Folders"
+        case .general: return "General"
+        case .machines: return "Machines"
+        case .about: return "About"
+        }
+    }
+
+    /// Tooltip — carries what the short title leaves out.
+    var help: String {
+        switch self {
+        case .providers: return "Transcription and cleanup providers"
+        case .dictation: return "Hotkeys, tap behavior, vocabulary"
+        case .folders: return "Folders and their webhooks"
+        case .general: return "Chimes, pasting, permissions, storage"
+        case .machines: return "Pair other machines (experimental)"
+        case .about: return "Version and licensing"
+        }
+    }
+
+    /// Sizing shared by the tab strip and its self-test.
+    enum Layout {
+        static let sheetWidth: CGFloat = 620
+        static let sheetHeight: CGFloat = 560
+        /// Horizontal inset of the strip inside the sheet.
+        static let stripInset: CGFloat = 12
+        static let itemPadding: CGFloat = 12   // per side, per tab
+        static let itemSpacing: CGFloat = 4
+        static let containerPadding: CGFloat = 3
+        /// Width the strip needs for `titles` at `font` — no truncation.
+        static func stripWidth(titles: [String], font: NSFont) -> CGFloat {
+            let labels = titles.reduce(CGFloat(0)) { total, title in
+                total + ((title as NSString).size(withAttributes: [.font: font]).width).rounded(.up)
+                    + itemPadding * 2
+            }
+            return labels + CGFloat(max(titles.count - 1, 0)) * itemSpacing + containerPadding * 2
+        }
+        /// Width available to the strip inside the sheet.
+        static var availableWidth: CGFloat { sheetWidth - stripInset * 2 }
+    }
+}
 
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
@@ -15,23 +70,90 @@ struct SettingsView: View {
             }
             .padding(16)
             Divider()
-            TabView {
-                ProvidersSettings()
-                    .tabItem { Label("Providers", systemImage: "server.rack") }
-                DictationSettings()
-                    .tabItem { Label("Dictation", systemImage: "mic") }
-                FoldersSettings()
-                    .tabItem { Label("Folders & Webhooks", systemImage: "folder") }
-                GeneralSettings()
-                    .tabItem { Label("General", systemImage: "gearshape") }
-                MultiMachineSettings()
-                    .tabItem { Label("Multi-machine", systemImage: "laptopcomputer.and.iphone") }
-                AboutSettings()
-                    .tabItem { Label("About", systemImage: "info.circle") }
+            SettingsTabStrip(selection: $app.settingsTab)
+                .padding(.horizontal, SettingsTab.Layout.stripInset)
+                .padding(.vertical, 10)
+            Divider()
+            // AppKit's TabView squeezes its own tab bar until every title
+            // ellipsizes ("Pr… Di… Folde…") inside a sheet this narrow, so the
+            // strip above is ours and the panes stack here. Every pane stays
+            // alive like TabView's did — switching tabs mid-pairing or
+            // mid-connection-test must not throw that state away — but the
+            // hidden ones take neither clicks, keyboard focus, nor VoiceOver.
+            ZStack {
+                ForEach(SettingsTab.allCases) { pane in
+                    paneView(pane)
+                        .opacity(app.settingsTab == pane ? 1 : 0)
+                        .disabled(app.settingsTab != pane)
+                        .accessibilityHidden(app.settingsTab != pane)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(12)
         }
-        .frame(width: 620, height: 560)
+        .frame(width: SettingsTab.Layout.sheetWidth, height: SettingsTab.Layout.sheetHeight)
+    }
+
+    @ViewBuilder
+    private func paneView(_ pane: SettingsTab) -> some View {
+        switch pane {
+        case .providers: ProvidersSettings()
+        case .dictation: DictationSettings()
+        case .folders: FoldersSettings()
+        case .general: GeneralSettings()
+        case .machines: MultiMachineSettings()
+        case .about: AboutSettings()
+        }
+    }
+}
+
+/// Segmented strip across the top of the settings sheet. Items size to their
+/// text (`fixedSize`), so a title can never be clipped to an ellipsis; if the
+/// strip ever outgrows the sheet it scrolls instead.
+struct SettingsTabStrip: View {
+    @Binding var selection: SettingsTab
+
+    var body: some View {
+        // Centered when it fits (it does — SelfTest.testSettingsTabStrip keeps
+        // it that way); scrollable rather than squeezed if a larger text size
+        // ever outgrows the sheet.
+        ViewThatFits(in: .horizontal) {
+            strip
+            ScrollView(.horizontal) { strip }
+                .scrollIndicators(.hidden)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var strip: some View {
+        HStack(spacing: SettingsTab.Layout.itemSpacing) {
+            ForEach(Array(SettingsTab.allCases.enumerated()), id: \.element) { index, tab in
+                item(tab, shortcut: index)
+            }
+        }
+        .padding(SettingsTab.Layout.containerPadding)
+        .background(.quaternary.opacity(0.35), in: Capsule())
+    }
+
+    private func item(_ tab: SettingsTab, shortcut index: Int) -> some View {
+        let selected = selection == tab
+        return Button {
+            selection = tab
+        } label: {
+            Text(tab.title)
+                .font(.system(.callout, design: .rounded).weight(selected ? .semibold : .medium))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, SettingsTab.Layout.itemPadding)
+                .padding(.vertical, 5)
+                .background(selected ? Theme.accentSoft : .clear, in: Capsule())
+                .foregroundStyle(selected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+        .help(tab.help)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -760,8 +882,10 @@ struct MultiMachineSettings: View {
                     HStack(spacing: 8) {
                         TextField("Machine name", text: $app.config.multiMachine.machineName,
                                   prompt: Text(MultiMachineConfig().resolvedMachineName))
+                            .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 220)
                         TextField("Port", value: $app.config.multiMachine.port, format: .number.grouping(.never))
+                            .textFieldStyle(.roundedBorder)
                             .frame(width: 70)
                         Spacer()
                     }
@@ -803,6 +927,7 @@ struct MultiMachineSettings: View {
                             }
                             HStack(spacing: 8) {
                                 TextField("Address (host or host:port)", text: $peer.address)
+                                    .textFieldStyle(.roundedBorder)
                                     .frame(maxWidth: 240)
                                 Toggle("May see my screens", isOn: $peer.allowScreens)
                                     .toggleStyle(.checkbox)
@@ -828,7 +953,8 @@ struct MultiMachineSettings: View {
                     Text("Pair a new machine").vvSectionTitle()
                     HStack(spacing: 8) {
                         TextField("Other machine's address (host or host:port)", text: $pairAddress)
-                            .frame(maxWidth: 280)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 340)
                         Button("Pair…") { startPairing() }
                             .disabled(pairAddress.trimmingCharacters(in: .whitespaces).isEmpty || pairingCode != nil)
                         Spacer()

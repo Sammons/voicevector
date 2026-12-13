@@ -43,3 +43,11 @@ CDHash-bound, so **every rebuild is a new identity** to macOS:
 - `Log` mirrors errors (which may include HTTP body snippets) to the unified
   log as `public` — error snippets are truncated to 300 chars and API keys
   never appear in URLs or logged headers.
+
+## Snapshots never touch the Keychain
+
+`--snapshot-ui` / `--snapshot-live` set `Keychain.offlineForSnapshots`: reads
+answer with a placeholder and writes are dropped. Two reasons — a debug build's
+signature differs from the installed app's, so a read pops a modal keychain
+authorization panel that hangs an unattended run; and a rendered screenshot is
+the last place a live API key should appear.

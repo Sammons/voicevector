@@ -17,9 +17,12 @@ enum Theme {
 }
 
 extension View {
-    /// Rounded card container used across the app.
+    /// Rounded card container used across the app. Cards always span the full
+    /// width of their column — a card that shrink-wraps its text reads as a
+    /// stray box next to its full-width neighbours.
     func vvCard() -> some View {
-        padding(Theme.padding)
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.padding)
             .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: Theme.corner))
     }
 

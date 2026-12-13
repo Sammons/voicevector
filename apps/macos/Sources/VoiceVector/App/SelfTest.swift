@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import CoreGraphics
 import CryptoKit
@@ -24,6 +25,7 @@ enum SelfTest {
         testLibraryFiles()
         testConfig()
         testWavWriter()
+        testSettingsTabStrip()
 
         if failures.isEmpty {
             print("SELF-TEST PASSED (\(count) assertions)")
@@ -452,6 +454,30 @@ enum SelfTest {
         } catch {
             expect(false, "cleanup: legacy config decode threw \(error)")
         }
+    }
+
+    // MARK: Settings layout
+
+    /// The settings sheet's tab strip must fit the sheet at its widest (the
+    /// selected tab renders semibold) — AppKit's own TabView answered an
+    /// overflowing strip by ellipsizing every title, which is the bug this
+    /// guards against returning.
+    private static func testSettingsTabStrip() {
+        let base = NSFont.preferredFont(forTextStyle: .callout)
+        var descriptor = base.fontDescriptor
+        if let rounded = descriptor.withDesign(.rounded) { descriptor = rounded }
+        descriptor = descriptor.addingAttributes(
+            [.traits: [NSFontDescriptor.TraitKey.weight: NSFont.Weight.semibold.rawValue]])
+        let font = NSFont(descriptor: descriptor, size: base.pointSize) ?? base
+
+        let titles = SettingsTab.allCases.map(\.title)
+        let needed = SettingsTab.Layout.stripWidth(titles: titles, font: font)
+        let available = SettingsTab.Layout.availableWidth
+        expect(needed <= available,
+               "settings tab strip fits the sheet (needs \(Int(needed))pt of \(Int(available))pt)")
+        expect(titles.allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
+               "every settings tab has a title")
+        expect(Set(titles).count == titles.count, "settings tab titles are unique")
     }
 
     // MARK: WAV writer

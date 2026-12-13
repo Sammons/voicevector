@@ -13,6 +13,9 @@ final class AppState: ObservableObject {
         didSet { persist(oldValue: oldValue) }
     }
     @Published var showSettings = false
+    /// Which settings pane is showing. Lives here so the sheet reopens where
+    /// you left it (and so `--snapshot-live` can walk the tabs).
+    @Published var settingsTab: SettingsTab = .providers
     /// The hotkey row currently in "Press a key…" (the engine's capture is
     /// global, so at most one row may own it).
     @Published var capturingProfileID: UUID?

@@ -16,7 +16,17 @@ struct VoiceVectorMain {
         if let index = CommandLine.arguments.firstIndex(of: "--snapshot-ui") {
             let dir = index + 1 < CommandLine.arguments.count
                 ? CommandLine.arguments[index + 1] : "/tmp/voicevector-ui"
-            SnapshotUI.run(outputDir: dir)
+            // Optional third argument forces the appearance: light | dark.
+            let appearance = index + 2 < CommandLine.arguments.count
+                ? CommandLine.arguments[index + 2] : nil
+            SnapshotUI.run(outputDir: dir, appearance: appearance)
+        }
+        if let index = CommandLine.arguments.firstIndex(of: "--snapshot-live") {
+            let dir = index + 1 < CommandLine.arguments.count
+                ? CommandLine.arguments[index + 1] : "/tmp/voicevector-ui"
+            let appearance = index + 2 < CommandLine.arguments.count
+                ? CommandLine.arguments[index + 2] : nil
+            SnapshotLive.run(outputDir: dir, appearance: appearance)
         }
         let app = NSApplication.shared
         let delegate = AppDelegate()

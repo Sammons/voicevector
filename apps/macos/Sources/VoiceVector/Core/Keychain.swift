@@ -6,7 +6,16 @@ import Security
 enum Keychain {
     private static let service = "io.sammons.voicevector"
 
+    /// Set by the `--snapshot-ui` / `--snapshot-live` modes. A debug build is
+    /// signed differently from the installed app, so reading a stored key pops
+    /// a modal "allow access to your keychain" panel that would hang an
+    /// unattended run — and a real key has no business in a screenshot. In
+    /// this mode nothing is read or written: reads answer with a placeholder.
+    nonisolated(unsafe) static var offlineForSnapshots = false
+    private static let placeholder = String(repeating: "x", count: 32)
+
     static func setAPIKey(_ key: String, for profileID: UUID) {
+        guard !offlineForSnapshots else { return }
         let account = profileID.uuidString
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -37,6 +46,7 @@ enum Keychain {
     }
 
     static func apiKey(for profileID: UUID) -> String {
+        if offlineForSnapshots { return placeholder }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
