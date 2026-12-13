@@ -4,6 +4,26 @@ All notable changes to VoiceVector. Each release's entry doubles as its
 GitHub release notes. Versions follow [semantic versioning](https://semver.org);
 all three apps share one version number.
 
+## v0.6.8 — 2026-12-13
+
+macOS fixes for the Settings window:
+
+- **Every Settings tab title was ellipsized** — "Pr… Di… Folde… G… Mu… A…".
+  macOS 26 squeezes AppKit's own tab bar when six titles don't fit the sheet,
+  and squeezing is all it does. The sheet now draws its own tab strip, sized to
+  the titles so they can't be clipped (and scrollable rather than squeezed if a
+  larger text size ever outgrows the window). ⌘1–⌘6 switch tabs, each tab has a
+  tooltip, and Settings reopens on the tab you left. A self-test measures the
+  titles against the sheet width, so they can't quietly outgrow it again.
+- **Machines tab:** the machine name, port, peer address and pairing fields
+  were drawn unstyled next to every other field in the app, and the pairing
+  field clipped its placeholder. All rounded and sized to fit now.
+- **Cards that shrink-wrapped their text** — the About header and Paired
+  machines — now span their column like every other card.
+
+Nothing here changes the storage format or config schema; existing files and
+configs keep working.
+
 ## v0.6.7 — 2026-09-25
 
 Windows hotfix:
